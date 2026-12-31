@@ -48,6 +48,25 @@ def reply(path, payload):
     }
 
 
+def stream_reply(path, result):
+    if path == "/v1/responses":
+        text = result["output"][0]["content"][0]["text"]
+        events = [
+            {"type": "response.output_text.delta", "delta": text},
+            {"type": "response.completed", "response": result},
+        ]
+    else:
+        text = result["choices"][0]["message"]["content"]
+        events = [
+            {"choices": [{"delta": {"content": text}, "finish_reason": None}]},
+            {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+        ]
+    return (
+        b"".join(b"data: " + json.dumps(event).encode() + b"\n\n" for event in events)
+        + b"data: [DONE]\n\n"
+    )
+
+
 class Gateway(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -59,13 +78,22 @@ class Gateway(BaseHTTPRequestHandler):
             length = int(self.headers["Content-Length"])
             if not 0 < length <= 1024 * 1024:
                 raise ValueError
-            data = reply(self.path, json.loads(self.rfile.read(length)))
+            payload = json.loads(self.rfile.read(length))
+            if payload.get("stream") is not True:
+                raise ValueError
+            data = reply(self.path, payload)
             status = 200
         except (IndexError, KeyError, TypeError, ValueError):
             data, status = {"error": "unexpected smoke request"}, 400
-        body = json.dumps(data).encode()
+        body = (
+            stream_reply(self.path, data)
+            if status == 200
+            else json.dumps(data).encode()
+        )
         self.send_response(status)
-        self.send_header("Content-Type", "application/json")
+        self.send_header(
+            "Content-Type", "text/event-stream" if status == 200 else "application/json"
+        )
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

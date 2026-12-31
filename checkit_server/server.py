@@ -214,11 +214,13 @@ def create_app(cfg=None):
 
     @app.get("/api/jobs")
     def history(request: Request):
-        return db.history(member(request))
+        return [
+            app.state.workers.with_progress(row) for row in db.history(member(request))
+        ]
 
     @app.get("/api/jobs/{job_id}")
     def detail(job_id: str, request: Request):
-        return db.get(member(request), job_id)
+        return app.state.workers.with_progress(db.get(member(request), job_id))
 
     @app.delete("/api/jobs/{job_id}")
     def remove(job_id: str, request: Request):

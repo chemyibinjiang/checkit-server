@@ -28,6 +28,7 @@ CHECKIT_MODEL=your-model-id
 CHECKIT_API_STYLE=responses
 CHECKIT_AUTH=bearer
 CHECKIT_API_KEY=
+CHECKIT_STREAM=true
 CHECKIT_ORIGIN=http://127.0.0.1:8080
 CHECKIT_VISION=false
 ```
@@ -51,10 +52,16 @@ docker compose exec checkit python -m checkit_server.admin issue member01
 
 Give the printed code only to that member. Codes are reusable. Each code owns a separate history. Browser sessions expire after 12 hours. To invalidate a code and its sessions, run `docker compose exec checkit python -m checkit_server.admin revoke member01`. Use a new label for replacement access. Previous history stays with the old identity.
 
-4. Optionally run `docker compose exec checkit python -m checkit_server.admin probe`. It sends one short synthetic text request and **may incur charges**. Startup and login do not invoke a model.
+4. Optionally run `docker compose exec checkit python -m checkit_server.admin probe`. It sends one short synthetic text request and **may incur charges**. Startup does not probe the model. Pending authorized jobs can resume and incur charges after a restart.
 5. Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Switch to English or set `CHECKIT_LANGUAGE=en` before startup. Sign in, select **Try sample data**, check the destination and confirm. This invokes your configured model.
 
 The sample gives group A a mean of **8.4 per reading** or **6.0 per electrode**. Group B stays at **7.0**. The ranking reverses. Means alone cannot establish statistical significance.
+
+## Long answers and timeouts
+
+[Streaming](https://developers.openai.com/api/docs/guides/streaming-responses) is enabled by default. The server receives incremental output and the browser shows the character count. Only complete answers become saved reports. Interruptions, refusals, generation limits and timeouts never trigger automatic resubmission.
+
+By default the service allows 180 seconds of network inactivity and a total of 900 seconds per streaming call. Upstream buffering or a shorter gateway deadline can still interrupt generation. If your gateway rejects streaming, set `CHECKIT_STREAM=false` and recreate the container. If it simply returns a complete JSON reply, CheckIt uses that same response.
 
 ## Before inviting members
 
@@ -69,6 +76,7 @@ The sample gives group A a mean of **8.4 per reading** or **6.0 per electrode**.
 | Material | Scope |
 | --- | --- |
 | TXT, Markdown, CSV, TSV | UTF-8 or BOM-marked UTF-16, 4 MiB each. CSV/TSV receive a duplicate row screen and a weighting comparison for recognized three-column tables |
+| Python `.py` | Direct upload or inside a ZIP, same encoding and 4 MiB per-file limit. CheckIt reads source as text with line numbers and indentation. It never imports or runs it. Remove secrets, personal data and internal addresses before authorizing transmission of code and comments |
 | XLSX | Multiple sheets including hidden sheets and rows. Reads values and formula caches without recalculation or chart rendering |
 | DOCX | Body text, tables, and referenced JPEG/PNG images when vision is enabled. Excludes headers, comments, footnotes and deleted revisions |
 | PDF | Text layer only. Supply OCR for scans and upload important figures separately |

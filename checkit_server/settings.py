@@ -117,6 +117,8 @@ class Settings:
             store=None if store == "omit" else False,
             timeout=number("CHECKIT_TIMEOUT", 180, 3, 900),
             allow_http=flag("CHECKIT_ALLOW_HTTP"),
+            stream=flag("CHECKIT_STREAM", "true"),
+            stream_timeout=number("CHECKIT_STREAM_TIMEOUT", 900, 3, 3600),
         )
         origin = os.getenv("CHECKIT_ORIGIN", "http://127.0.0.1:8080").rstrip("/")
         url = urlsplit(origin)

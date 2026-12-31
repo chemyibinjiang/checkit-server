@@ -223,10 +223,10 @@ def test_invalid_images_cannot_be_forwarded(stub, image):
         (400, "provider_invalid"),
         (401, "provider_auth"),
         (403, "provider_auth"),
-        (408, "timeout"),
+        (408, "upstream_timeout"),
         (429, "provider_busy"),
         (503, "provider_unavailable"),
-        (504, "timeout"),
+        (504, "upstream_timeout"),
     ],
 )
 def test_http_errors_no_redirect_or_retry(stub, status, code):

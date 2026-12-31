@@ -30,7 +30,8 @@ const labels = {
   first: ['本次问题', 'Question'],
   previous: ['本次问题及上一轮问答', 'Question and previous question–answer pair'],
   retention: ['本站保留', 'Site retention'],
-  scope: ['含文件名、读取内容和计算结果', 'Includes filenames, extracted content and calculations'],
+  scope: ['含文件名、读取内容和计算结果（如有）', 'Includes filenames, extracted content and any calculations'],
+  sourceOnly: ['.py 文件（含 ZIP 内的文件）仅按文本审阅，不会运行代码。', 'CheckIt reviews .py files, including those in ZIP archives, as text only. It never runs the code.'],
   hiddenSheets: ['可能包含隐藏工作表', 'May include hidden sheets'],
   previews: ['可发送图片预览。', 'May include image previews.'],
   notice: ['本站删除记录无法撤回已发送给模型的内容。', 'Deleting a review here cannot recall content sent to the model.'],
@@ -43,6 +44,7 @@ const labels = {
   done: ['已完成', 'Completed'],
   failed: ['未完成', 'Failed'],
   waiting: ['状态将自动更新，可稍后从核查记录中查看。', 'Status updates automatically. You can also return via History.'],
+  checking: ['。完整回复通过检查后即可查看。', '. The full response will appear once it passes validation.'],
   conversation: ['核查详情', 'Review details'],
   expires: ['到期时间', 'Expires'],
   download: ['下载 Markdown', 'Download Markdown'],
@@ -62,13 +64,14 @@ const labels = {
   not_found: ['记录可能已经到期或删除，请刷新页面。', 'This review may have expired or been deleted. Refresh the page.'],
   limit: ['已达到使用上限，请稍后再试或联系管理员。', 'Usage limit reached. Try later or contact your administrator.'],
   unsupported: ['无法读取材料，请换用支持的文件格式。', 'Cannot read this material. Use a supported format.'],
-  timeout: ['请求超时，请先查看核查记录再决定是否重试。', 'Request timed out. Check History before retrying.'],
+  upstream_timeout: ['上游模型服务返回超时错误。CheckIt 不会自动再次提交。', 'The model service reported a timeout. CheckIt will not resubmit automatically.'],
+  timeout: ['CheckIt 等待模型回复超时，不会自动再次提交。', 'CheckIt timed out waiting for the model response and will not resubmit automatically.'],
   provider_auth: ['模型认证失败，请联系管理员。', 'Model authentication failed. Contact your administrator.'],
   provider_busy: ['模型服务繁忙，请稍后再试。', 'The model is busy. Try again later.'],
   provider_invalid: ['模型返回内容异常，请联系管理员。', 'Invalid model response. Contact your administrator.'],
   provider_unavailable: ['暂时无法连接模型。', 'The model is temporarily unavailable.'],
   refused: ['模型拒绝了这次请求。', 'The model declined this request.'],
-  incomplete: ['模型回复被截断，结果可能不完整。', 'The response was truncated and may be incomplete.'],
+  incomplete: ['模型回复中断或不完整。CheckIt 不会自动再次提交。', 'The model response was interrupted or incomplete. CheckIt will not resubmit automatically.'],
   interrupted: ['核查中断，未能完成。', 'This review was interrupted.'],
   context_limit: ['已达到对话上限，请新建核查。', 'Conversation limit reached. Start a new review.'],
   config_changed: ['服务配置已更改，请刷新页面，重新核对发送目标和材料。', 'Settings changed. Refresh the page and verify the destination and materials again.'],
@@ -89,6 +92,7 @@ let revision = 0;
 
 const t = key => (Object.hasOwn(labels, key) ? labels[key] : labels.network)[lang === 'zh' ? 0 : 1];
 const active = job => job.status === 'queued' || job.status === 'running';
+const hasAnswer = job => job.status === 'done' && !job.error && typeof job.answer === 'string' && !!job.answer.trim();
 const current = () => chain.at(-1);
 const itemPath = id => 'jobs/' + encodeURIComponent(id);
 const formatTime = seconds => new Date(seconds * 1000).toLocaleString(
@@ -232,6 +236,7 @@ function disclose() {
   const scope = [t(current() ? 'previous' : 'first'), ...names];
   if (names.length) {
     scope.push(t('scope'));
+    if (names.some(name => /\.(py|zip)$/i.test(name))) scope.push(t('sourceOnly'));
     if (names.some(name => /\.(xlsx|zip)$/i.test(name))) scope.push(t('hiddenSheets'));
     if (config.vision && names.some(name => /\.(jpe?g|png|docx|zip)$/i.test(name))) scope.push(t('previews'));
   }
@@ -339,7 +344,20 @@ function answerView(text) {
   return result;
 }
 
+function progress(job) {
+  const count = job.generated_chars;
+  if (job.status !== 'running' || !Number.isSafeInteger(count) || count <= 0) return '';
+  if (lang === 'zh') return '已接收 ' + count.toLocaleString('zh-CN') + ' 个字符';
+  return count.toLocaleString('en-GB') + (count === 1 ? ' character received' : ' characters received');
+}
+
+function waitingText(job) {
+  const received = progress(job);
+  return received ? received + t('checking') : t('waiting');
+}
+
 function download(job) {
+  if (!hasAnswer(job)) return;
   const a = element('a');
   const url = URL.createObjectURL(new Blob([job.answer], {type: 'text/markdown;charset=utf-8'}));
   a.href = url;
@@ -359,9 +377,13 @@ function renderThread() {
       turn.append(element('small', chain[0].files.join(' · ')));
     }
     for (const warning of job.warnings || []) turn.append(element('p', warning, 'warning'));
-    if (active(job)) turn.append(element('p', t('waiting'), 'note'));
+    if (active(job)) {
+      const note = element('p', waitingText(job), 'note');
+      if (job === current()) note.id = 'progress';
+      turn.append(note);
+    }
     if (job.error) turn.append(element('p', t(job.error), 'warning'));
-    if (job.answer) {
+    if (hasAnswer(job)) {
       const button = element('button', t('download'), 'link');
       if (job === current()) button.id = 'download';
       button.onclick = () => download(job);
@@ -371,8 +393,12 @@ function renderThread() {
   }
 }
 
+const historyLabels = new Map();
+const historyText = job => progress(job) || t(job.status) + ' · ' + formatTime(job.created);
+
 function renderHistory() {
   const nav = $('history');
+  historyLabels.clear();
   nav.replaceChildren();
   if (!jobs.length) nav.append(element('small', t('empty')));
   // Each leaf opens its own chain, including branches created in another tab.
@@ -381,7 +407,9 @@ function renderHistory() {
   for (const job of jobs.filter(job => !parents.has(job.id)).sort((a,b) => b.created - a.created)) {
     const button = element('button');
     const title = (roots.get(job.root) || job).question;
-    button.append(element('span', title), element('small', t(job.status) + ' · ' + formatTime(job.created)));
+    const label = element('small', historyText(job));
+    historyLabels.set(job.id, label);
+    button.append(element('span', title), label);
     if (job.id === current()?.id) button.setAttribute('aria-current', 'page');
     button.onclick = () => {
       if (locked || (job.id !== current()?.id && !canLeave())) return;
@@ -409,8 +437,21 @@ async function refresh() {
   const token = revision;
   const list = await api('jobs');
   if (token !== revision) return;
+  // Only status and progress change for an existing job. Preserve focus while polling.
+  const previous = jobs;
   jobs = list;
-  renderHistory();
+  if (list.length === previous.length && list.every((job, i) => job.id === previous[i].id)) {
+    for (const [i, job] of list.entries()) {
+      const old = previous[i];
+      if (job.status === old.status && job.generated_chars === old.generated_chars) continue;
+      const label = historyLabels.get(job.id);
+      if (!label) continue;
+      const text = historyText(job);
+      if (label.textContent !== text) label.textContent = text;
+    }
+  } else {
+    renderHistory();
+  }
   updateControls();
   const last = current();
   if (!last) return;
@@ -423,6 +464,11 @@ async function refresh() {
     if (token !== revision) return;
     chain[chain.length - 1] = next;
     render();
+  } else if (last.status === 'running' && last.generated_chars !== record.generated_chars) {
+    last.generated_chars = record.generated_chars;
+    const note = $('progress');
+    const text = waitingText(last);
+    if (note.textContent !== text) note.textContent = text;
   }
 }
 

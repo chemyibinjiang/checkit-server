@@ -22,6 +22,7 @@ from pypdf import PdfReader, apply_configuration
 SUPPORTED = (
     ".txt",
     ".md",
+    ".py",
     ".csv",
     ".tsv",
     ".xlsx",
@@ -236,9 +237,16 @@ def _relations(
 
 def _text(batch: _Batch, raw: bytes, suffix: str) -> None:
     _check(len(raw) <= 4 * _MIB)
+    # An uploaded Python coding declaration is just a comment, never a codec name.
     encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
     value = raw.decode(encoding)
     _check("\x00" not in value)
+    if suffix == ".py":
+        # Allow tabs, newlines and Python's form feed, but no binary controls.
+        _check(not re.search(r"[\x01-\x08\x0b\x0e-\x1f\x7f-\x9f]", value))
+        batch.warn(
+            "Python source is read-only text. Code was not executed or imported."
+        )
     stream = io.StringIO(value, newline="")
     if suffix in (".csv", ".tsv"):
         reader = csv.reader(

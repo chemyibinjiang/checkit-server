@@ -10,7 +10,7 @@ services:
       CHECKIT_DATA: /var/lib/checkit
     init: true
     restart: unless-stopped
-    stop_grace_period: 4m
+    stop_grace_period: 16m
     ports:
       - "127.0.0.1:${CHECKIT_PORT:-8080}:8080"
     volumes:

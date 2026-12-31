@@ -43,13 +43,15 @@ Use `.env` for Compose. Set these values in the process environment for a native
 | Variable | Meaning |
 | --- | --- |
 | `CHECKIT_BASE_URL`, `CHECKIT_MODEL` | Required gateway prefix and model ID. Keep credentials out of URLs. Use an address with a certificate trusted by the client |
-| `CHECKIT_API_STYLE` | `responses` sends instructions and input. `chat_completions` sends a system and a user message. Both expect a complete JSON reply |
+| `CHECKIT_API_STYLE` | `responses` sends instructions and input. `chat_completions` sends a system and a user message. Both support streaming and whole JSON replies |
 | `CHECKIT_API_KEY`, `CHECKIT_API_KEY_FILE` | Configure exactly one source for Bearer authentication |
 | `CHECKIT_AUTH` | Defaults to `bearer`. Explicit `none` requires both key fields to be empty and omits the Authorization header |
 | `CHECKIT_STORE` | `false` requests no storage. `omit` leaves out the field for incompatible gateways. Verify the actual retention policy separately |
 | `CHECKIT_ALLOW_HTTP` | Defaults to false. Plain HTTP beyond loopback requires explicit opt-in. Reserve it for isolated testing |
 | `CHECKIT_VISION` | Defaults to false. Enable only if the endpoint accepts base64 JPEG images in the selected protocol |
-| `CHECKIT_TIMEOUT` | Model request budget in seconds, default 180, range 3–900. Extend the shutdown grace period for longer calls |
+| `CHECKIT_STREAM` | Defaults to `true`. Set `false` to omit the stream field on gateways that reject it |
+| `CHECKIT_TIMEOUT` | Seconds per network operation while streaming, including the wait for each read. With streaming off this is also the total deadline. Default 180, range 3–900 |
+| `CHECKIT_STREAM_TIMEOUT` | Total streaming deadline in seconds. Default 900, range 3–3,600. If extended, increase the Compose shutdown grace period to allow for parsing and generation |
 | `CHECKIT_ORIGIN` | Exact HTTPS origin, or HTTP on loopback for development. No path or trailing port added by CheckIt |
 | `CHECKIT_PORT` | Host loopback port published by Compose, default 8080. Keep origin and proxy settings consistent |
 | `CHECKIT_SITE`, `CHECKIT_LANGUAGE` | Optional team label and default language, `zh` or `en` |
@@ -62,6 +64,14 @@ Use `.env` for Compose. Set these values in the process environment for a native
 For an older installation, replace the `OPENAI_` prefix with `CHECKIT_` in the endpoint, model, protocol and key settings. The application ignores generic `OPENAI_` variables. Configure a dedicated key with its own spending limit. The server counts requests. The gateway handles billing.
 
 The client does not follow redirects, use proxy environment variables, retry failed requests or switch providers. Configure an endpoint that can accept the chosen context and image budget.
+
+## Streaming diagnostics
+
+Allow server-sent events to pass through the model gateway without buffering. The web client polls the local job API. During generation the API reports a transient character count only to the owner. Partial report text and reasoning are never sent to the browser. A gateway that returns JSON instead of events may show no progress. The operator probe checks connectivity, not sustained streaming.
+
+- Chat Completions requires a normal stop and the `[DONE]` sentinel. Responses requires `response.completed` with usable final output. CheckIt discards unfinished replies.
+- `upstream_timeout` means the model endpoint returned HTTP 408 or 504. Check the gateway before adjusting local timeouts. `timeout` can indicate a local parsing, network or total time limit. `incomplete` indicates a truncated response or an unsuccessful end to generation.
+- The server limits JSON replies and individual event payloads to 4 MiB and streaming responses to 32 MiB including metadata. The final report size guard is 120,000 characters. The client sends no model output token limit.
 
 ## Storage and workload
 

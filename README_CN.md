@@ -28,6 +28,7 @@ CHECKIT_MODEL=your-model-id
 CHECKIT_API_STYLE=responses
 CHECKIT_AUTH=bearer
 CHECKIT_API_KEY=
+CHECKIT_STREAM=true
 CHECKIT_ORIGIN=http://127.0.0.1:8080
 CHECKIT_VISION=false
 ```
@@ -51,9 +52,15 @@ docker compose exec checkit python -m checkit_server.admin issue member01
 
 只把终端输出的访问码交给对应成员。访问码可以反复登录，浏览器会话最长 12 小时。每人使用独立的码，避免共享历史。可用 `docker compose exec checkit python -m checkit_server.admin revoke member01` 停用访问码并注销现有会话。更换访问码时使用新标签，旧记录不会迁移。
 
-4. 可选的 `docker compose exec checkit python -m checkit_server.admin probe` 会向已配置的模型发送一次简短测试，**可能计费**。启动服务和查看首页不会调用模型。
+4. 可选的 `docker compose exec checkit python -m checkit_server.admin probe` 会向已配置的模型发送一次简短测试，**可能计费**。启动时不会主动探测模型。重启后会继续处理仍有效的已授权排队任务，这些请求可能计费。
 
 5. 本机打开 [http://127.0.0.1:8080](http://127.0.0.1:8080)。登录后点「试用合成电极数据」，核对接收地址并确认发送。这次会使用已配置的模型。A 组按读数平均为 8.4，改为每支电极等权后是 6.0。B 组两种算法都是 7.0。排序反转，单靠均值无法判断统计显著性。
+
+## 长回答和超时
+
+默认开启[流式接收](https://developers.openai.com/api/docs/guides/streaming-responses)。服务端边生成边接收，页面显示已接收的正文字符数。只有确认完整结束后，才会保存并展示报告。断流、拒答、达到模型生成上限或超时时不会自动重发。
+
+默认允许连续 180 秒没有网络数据，单次流式请求最长 900 秒。若上游网关有自己的超时限制，或缓冲到最后才返回，仍可能提前中断。若网关拒绝流式请求，请设 `CHECKIT_STREAM=false` 并重建容器。若网关直接返回完整 JSON，服务端会读取同一次请求的结果。
 
 ## 给团队开放前
 
@@ -69,6 +76,7 @@ docker compose exec checkit python -m checkit_server.admin issue member01
 | 材料 | 当前版本会读取什么 |
 | --- | --- |
 | TXT、Markdown、CSV、TSV | UTF-8 或带 BOM 的 UTF-16。每份最多 4 MiB。CSV、TSV 按行筛查完全重复记录。符合三列结构时另算两种加权均值 |
+| Python 源码 `.py` | 直接上传或放入 ZIP。每份最多 4 MiB，编码要求同上。只按文本读取，保留行号和缩进，不导入、不执行。提交前请移除密钥、个人信息和内部地址，代码与注释可能发给模型 |
 | XLSX | 多张表的单元格、公式及已有缓存值，包括隐藏表和隐藏行。不重算公式，不渲染图表 |
 | DOCX | 正文、表格，开启视觉时读取正文引用的 PNG、JPEG。页眉、批注、脚注和已删除修订不在范围内 |
 | PDF | 只读取文字层。扫描件需先做 OCR，需核对的图片请单独上传 |

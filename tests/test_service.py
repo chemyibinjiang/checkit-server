@@ -391,6 +391,74 @@ def test_archived_spreadsheets_and_images_off(setup):
         assert b["duplicate_screen"]["exact_excess"] == 1
 
 
+@pytest.mark.parametrize("archive", [False, True])
+def test_python_source_is_only_text(setup, archive):
+    cfg, db, calls = setup
+    source = b"# model inputs\nraise AssertionError('This script must never run')\n"
+    name = "summary.py"
+    raw = source
+    if archive:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("code/summary.py", source)
+        name, raw = "paper.zip", buf.getvalue()
+    with browser(cfg) as c:
+        cid = login(c, db.issue("source"))
+        assert ".py" in c.get("/api/config").json()["extensions"]
+        reply = post(c, cid, [(name, raw)])
+        assert reply.status_code == 202
+        result = wait(c, reply.json()["id"])
+        assert result["status"] == "done"
+        evidence = json.loads(payload(calls[0]))["evidence"]
+        assert "L2\traise AssertionError" in evidence["text"]
+        assert "summary.py" in evidence["text"]
+        assert any("not executed" in warning for warning in result["warnings"])
+        assert post(c, cid, [("compiled.pyc", source)]).status_code == 422
+        assert len(calls) == 1
+
+
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_job_progress_is_temporary_and_owner_only(setup, monkeypatch, interrupted):
+    from checkit_server.provider import ProviderError
+
+    cfg, db, _ = setup
+    ready, release = threading.Event(), threading.Event()
+
+    def generate(self, *args, on_progress):
+        on_progress(27)
+        ready.set()
+        if not release.wait(12) or interrupted:
+            raise ProviderError("incomplete")
+        return "This report has finished."
+
+    monkeypatch.setattr(Provider, "complete", generate)
+    code = db.issue("owner")
+    with browser(cfg) as c:
+        cid = login(c, code)
+        jid = post(c, cid).json()["id"]
+        endpoint = "/api/jobs/" + jid
+        try:
+            assert ready.wait(10)
+            for row in (c.get(endpoint).json(), c.get("/api/jobs").json()[0]):
+                assert row["status"] == "running" and row["generated_chars"] == 27
+                assert row["answer"] is None
+            c.post("/api/logout")
+            login(c, db.issue("other"))
+            assert (
+                c.get(endpoint).status_code == 404 and c.get("/api/jobs").json() == []
+            )
+            c.post("/api/logout")
+            login(c, code)
+        finally:
+            release.set()
+        job = wait(c, jid)
+        assert "generated_chars" not in job
+        if interrupted:
+            assert job["error"] == "incomplete" and job["answer"] is None
+        else:
+            assert job["status"] == "done" and job["answer"]
+
+
 def test_https_session(setup):
     cfg, db, calls = setup
     cfg = replace(cfg, origin="https://review.example.org")

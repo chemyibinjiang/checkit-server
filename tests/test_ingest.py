@@ -138,6 +138,78 @@ def test_text_and_delimited_line_locations():
     assert result["warnings"] == result["images"] == []
 
 
+@pytest.mark.parametrize(
+    "bom,encoding",
+    [
+        (b"", "utf-8"),
+        (b"\xef\xbb\xbf", "utf-8"),
+        (b"\xff\xfe", "utf-16-le"),
+        (b"\xfe\xff", "utf-16-be"),
+    ],
+)
+def test_python_preserves_comments_indentation_and_physical_lines(bom, encoding):
+    source = "# coding: unknown_codec\r\n\r\ndef fit():\r\treturn 3  # 结果\n"
+    result = extract([("fit.PY", bom + source.encode(encoding))])
+    assert result["text"] == (
+        "File fit.PY\nL1\t# coding: unknown_codec\n"
+        "L3\tdef fit():\nL4\t\treturn 3  # 结果\n"
+    )
+    assert any("not executed or imported" in w for w in result["warnings"])
+
+
+def test_python_uploads_are_inert_even_with_importable_names(monkeypatch):
+    source = b"from checkit_server.ingest import probe\nprobe('ran')"
+    packed = archive({"checkit_server/ingest.py": source, "data.csv": b"id\n5"})
+    calls = []
+    tables = []
+    with monkeypatch.context() as patch:
+        patch.setattr(ingest, "probe", calls.append, raising=False)
+        patch.setattr("builtins.open", lambda *a, **kw: pytest.fail("file access"))
+        patch.setattr(io, "open", lambda *a, **kw: pytest.fail("file access"))
+        result = extract(
+            [("sitecustomize.py", source), ("pack.zip", packed)], tables=tables
+        )
+    assert not calls
+    assert result["sources"] == [
+        "sitecustomize.py",
+        "pack.zip/checkit_server/ingest.py",
+        "pack.zip/data.csv",
+    ]
+    assert result["text"].count("L2\tprobe('ran')") == 2
+    assert sum("read-only text" in w for w in result["warnings"]) == 2
+    assert tables == [("pack.zip/data.csv", b"id\n5")]
+
+
+@pytest.mark.parametrize(
+    "name,data",
+    [
+        ("mod.pyc", b"pass"),
+        ("mod.pyo", b"pass"),
+        ("bytecode.py", b"\xa7\r\r\n" + bytes(12)),
+        ("binary.py", b"ok\n\x00"),
+        ("control.py", b"ok\n\x03"),
+        ("invalid.py", b"# coding: latin-1\n# \xff"),
+        ("partial.py", b"\xff\xfeX"),
+        ("disguised.py", archive({"xl/vbaProject.bin": b"fake"})),
+    ],
+)
+def test_python_rejects_invalid_material_direct_and_zipped(name, data):
+    with pytest.raises(IngestError):
+        extract([(name, data)])
+    with pytest.raises(IngestError):
+        extract([("bundle.zip", archive({"ok.txt": b"ok", f"src/{name}": data}))])
+
+
+def test_python_uses_plain_text_size_and_shared_row_limits(monkeypatch):
+    with pytest.raises(IngestError):
+        extract([("large.py", b"#" * (4 * 1024 * 1024 + 1))])
+    monkeypatch.setattr(ingest, "_MAX_ROWS", 2)
+    packed = archive({"src/fit.py": b"# note\nx = 5"})
+    result = extract([("memo.txt", b"start"), ("work.zip", packed)])
+    assert result["text"].endswith("L1\t# note\n")
+    assert any("Row limit" in w for w in result["warnings"])
+
+
 def test_ordinary_zip_with_multiple_office_documents():
     packed = archive(
         {"docs/notes.docx": word(), "data.xlsx": workbook(), "plain.csv": b"n\n8"}
