@@ -329,22 +329,47 @@ def test_config_load(tmp_path, monkeypatch):
         Settings.load()
     key = tmp_path / "key"
     key.write_text(DEMO_KEY, encoding="utf-8")
-    monkeypatch.setenv("OPENAI_API_KEY_FILE", str(key))
-    monkeypatch.setenv("OPENAI_MODEL", "local-test")
-    monkeypatch.setenv("OPENAI_BASE_URL", "https://gateway.example.org/v1")
+    monkeypatch.setenv("CHECKIT_API_KEY_FILE", str(key))
+    monkeypatch.setenv("CHECKIT_MODEL", "local-test")
+    monkeypatch.setenv("CHECKIT_BASE_URL", "https://gateway.example.org/v1")
     with pytest.raises(ValueError):
         Settings.load()
-    monkeypatch.setenv("OPENAI_BASE_URL", "https://example.org/v1")
+    monkeypatch.setenv("CHECKIT_BASE_URL", "https://example.org/v1")
     cfg = Settings.load()
     assert cfg.provider.api_key == DEMO_KEY and DEMO_KEY not in repr(cfg)
     assert cfg.daily_limit == 30 and cfg.retention_hours == 24
-    monkeypatch.setenv("OPENAI_API_KEY", DEMO_KEY)
+    monkeypatch.setenv("CHECKIT_API_KEY", DEMO_KEY)
     with pytest.raises(ValueError):
         Settings.load()
-    monkeypatch.delenv("OPENAI_API_KEY")
+    monkeypatch.delenv("CHECKIT_API_KEY")
     monkeypatch.setenv("CHECKIT_ORIGIN", "http://unsafe.invalid")
     with pytest.raises(ValueError):
         Settings.load()
+
+
+def test_only_distributed_assets_are_served(setup, monkeypatch, tmp_path):
+    from checkit_server import server
+
+    cfg, _, calls = setup
+    folder = tmp_path / "static"
+    folder.mkdir()
+    monkeypatch.setattr(server, "__file__", str(tmp_path / "server.py"))
+    for filename in (
+        "index.html",
+        "app.js",
+        "style.css",
+        "local.js",
+        ".env",
+        "draft.pdf",
+    ):
+        (folder / filename).write_text(filename, encoding="utf-8")
+    with browser(cfg) as c:
+        assert c.get("/").text == "index.html"
+        for filename in ("index.html", "app.js", "style.css"):
+            assert c.get("/" + filename).text == filename
+        for filename in ("local.js", ".env", "draft.pdf"):
+            assert c.get("/" + filename).status_code == 404
+    assert not calls
 
 
 def test_archived_spreadsheets_and_images_off(setup):

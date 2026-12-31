@@ -6,7 +6,14 @@ RUN pip install --no-cache-dir --only-binary=:all: --require-hashes -r requireme
 RUN groupadd --gid 12000 review && useradd -M -u 12000 -g review -s /usr/sbin/nologin review && \
     install -m 0700 -d -o review -g review /var/lib/checkit
 COPY LICENSE THIRD_PARTY.md ./
-COPY checkit_server/ ./checkit_server/
+COPY checkit_server/__init__.py checkit_server/__main__.py checkit_server/admin.py \
+     checkit_server/ingest.py checkit_server/parse_worker.py checkit_server/provider.py \
+     checkit_server/review.py checkit_server/server.py checkit_server/settings.py \
+     checkit_server/storage.py ./checkit_server/
+COPY checkit_server/skill/__init__.py checkit_server/skill/duplicates.py \
+     checkit_server/skill/record_inputs.py checkit_server/skill/SKILL.md ./checkit_server/skill/
+COPY checkit_server/static/app.js checkit_server/static/style.css \
+     checkit_server/static/index.html ./checkit_server/static/
 USER 12000:12000
 EXPOSE 8080
 CMD ["python", "-m", "checkit_server"]

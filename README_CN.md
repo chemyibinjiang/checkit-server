@@ -1,6 +1,6 @@
 # CheckIt Server · 单位自部署版
 
-[English](README.md) · [接入参数](OPERATIONS.md) · [技能包](https://github.com/chemyibinjiang/checkit)
+[English](README.md) · [接入参数](OPERATIONS.md) · [配置模板](.env.example)
 
 在实验室或单位内网运行一个独立的论文数据核查网页。管理员配置模型、发放个人访问码，成员用浏览器上传论文、补充材料和原始数据，逐次确认后得到一份可以追问和下载的 Markdown 修订清单。
 
@@ -20,18 +20,21 @@ python tests/smoke_compose.py
 ## 接入自己的模型
 
 1. 把 `.env.example` 复制为 `.env`，只允许负责部署的人员读取。Linux 可执行 `cp .env.example .env` 后执行 `chmod 600 .env`，Windows 可用 `Copy-Item .env.example .env`。不要提交配置文件。
-2. 填入单位模型网关的接口根地址、模型 ID 和密钥。以下为示例占位值。
+2. 由部署单位填写自己的接口根地址、模型 ID 和独立密钥。下方的域名和型号仅作示例，程序会拒绝使用占位值或缺失的配置。发行包不带模型账号或共享额度。
 
 ```dotenv
-OPENAI_BASE_URL=https://gateway.example.org/v1
-OPENAI_MODEL=your-model-id
-OPENAI_API_STYLE=responses
-OPENAI_API_KEY=
+CHECKIT_BASE_URL=https://gateway.example.org/v1
+CHECKIT_MODEL=your-model-id
+CHECKIT_API_STYLE=responses
+CHECKIT_AUTH=bearer
+CHECKIT_API_KEY=
 CHECKIT_ORIGIN=http://127.0.0.1:8080
 CHECKIT_VISION=false
 ```
 
-| 网关提供的接口 | OPENAI_API_STYLE | 应用自动追加的路径 |
+程序只读取 CheckIt 专用配置，不会自动使用电脑上其他工具的 `OPENAI_API_KEY`。默认需要密钥。只有单位确认网关无需凭据时，才设置 `CHECKIT_AUTH=none`，并将两个密钥字段都留空。
+
+| 网关提供的接口 | CHECKIT_API_STYLE | 应用自动追加的路径 |
 | --- | --- | --- |
 | [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) | `responses` | `/responses` |
 | [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) | `chat_completions` | `/chat/completions` |
@@ -74,6 +77,6 @@ docker compose exec checkit python -m checkit_server.admin issue member01
 
 单次最多上传 20 份，共 20 MiB。默认抽取 60,000 字符。解析范围有上限，留意报告中的缺页、截断或跳过提示。Origin 工程和旧版 Office 请先导出为支持的格式。
 
-这版复用了 CheckIt 的部分核查原则和重复行检测。每轮最多发出一次模型请求，不执行用户代码，也没有接入其他站点的账号、模型额度或存储。完整检测脚本见[独立技能包](https://github.com/chemyibinjiang/checkit)。
+这版复用了 CheckIt 的部分核查原则和重复行检测。每轮最多发出一次模型请求，不执行用户代码，也没有接入其他站点的账号、模型额度或存储。
 
 [许可证 MIT + NO CLAUDE](LICENSE) · [来源和依赖](THIRD_PARTY.md)

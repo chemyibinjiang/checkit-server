@@ -248,9 +248,15 @@ def create_app(cfg=None):
         app.state.workers.wake.set()
         return job
 
-    app.mount(
-        "/",
-        StaticFiles(directory=Path(__file__).parent / "static", html=True),
-        name="ui",
-    )
+    # Keep any local files outside the three distributed assets inaccessible.
+    assets = StaticFiles(directory=Path(__file__).parent / "static")
+
+    @app.api_route("/", methods=["GET", "HEAD"])
+    @app.api_route("/{asset}", methods=["GET", "HEAD"])
+    async def public_asset(request: Request):
+        asset = request.path_params.get("asset", "index.html")
+        if asset not in {"index.html", "app.js", "style.css"}:
+            raise HTTPException(404)
+        return await assets.get_response(asset, request.scope)
+
     return app

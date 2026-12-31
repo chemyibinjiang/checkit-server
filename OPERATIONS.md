@@ -21,14 +21,14 @@ A 21 MiB request allows 20 MiB of files plus form fields. Forward POST with Cont
 
 ## Secret file
 
-Keep secrets outside version control. For a [Compose secret](https://docs.docker.com/compose/how-tos/use-secrets/), leave `OPENAI_API_KEY` blank and create a local `compose.override.yaml` with a path to a restricted, single-line file. Verify that the container user (UID 12000) can read that file. The browser never needs the model key.
+Keep secrets outside version control. For a [Compose secret](https://docs.docker.com/compose/how-tos/use-secrets/), leave `CHECKIT_API_KEY` blank and create a local `compose.override.yaml` with a path to a restricted, single-line file. Verify that the container user (UID 12000) can read that file. The browser never needs the model key.
 
 ```yaml
 services:
   checkit:
     secrets: [model_key]
     environment:
-      OPENAI_API_KEY_FILE: /run/secrets/model_key
+      CHECKIT_API_KEY_FILE: /run/secrets/model_key
 secrets:
   model_key:
     file: ./secrets/model_key
@@ -42,9 +42,10 @@ Use `.env` for Compose. Set these values in the process environment for a native
 
 | Variable | Meaning |
 | --- | --- |
-| `OPENAI_BASE_URL`, `OPENAI_MODEL` | Required gateway prefix and model ID. Do not include credentials in URLs. Use an address with a certificate trusted by the client |
-| `OPENAI_API_STYLE` | `responses` sends instructions and input. `chat_completions` sends a system and a user message. Both expect a complete JSON reply |
-| `OPENAI_API_KEY`, `OPENAI_API_KEY_FILE` | Select at most one. The server uses Bearer authentication when a key is present |
+| `CHECKIT_BASE_URL`, `CHECKIT_MODEL` | Required gateway prefix and model ID. Keep credentials out of URLs. Use an address with a certificate trusted by the client |
+| `CHECKIT_API_STYLE` | `responses` sends instructions and input. `chat_completions` sends a system and a user message. Both expect a complete JSON reply |
+| `CHECKIT_API_KEY`, `CHECKIT_API_KEY_FILE` | Configure exactly one source for Bearer authentication |
+| `CHECKIT_AUTH` | Defaults to `bearer`. Explicit `none` requires both key fields to be empty and omits the Authorization header |
 | `CHECKIT_STORE` | `false` requests no storage. `omit` leaves out the field for incompatible gateways. Verify the actual retention policy separately |
 | `CHECKIT_ALLOW_HTTP` | Defaults to false. Plain HTTP beyond loopback requires explicit opt-in. Reserve it for isolated testing |
 | `CHECKIT_VISION` | Defaults to false. Enable only if the endpoint accepts base64 JPEG images in the selected protocol |
@@ -58,7 +59,9 @@ Use `.env` for Compose. Set these values in the process environment for a native
 | `CHECKIT_MAX_CHARS` | Extracted text budget across all materials, 1,000–200,000, default 60,000. Images, previous exchange, instructions and calculations are additional |
 | `CHECKIT_BIND`, `CHECKIT_DATA` | Native defaults are 127.0.0.1 and ./data. Compose fixes the container bind address and uses /var/lib/checkit |
 
-The client does not follow redirects, use proxy environment variables, retry failed requests or switch providers. Configure an endpoint that can accept the chosen context and image budget. Supply a dedicated key with an upstream spending limit. The server counts requests, not money.
+For an older installation, replace the `OPENAI_` prefix with `CHECKIT_` in the endpoint, model, protocol and key settings. The application ignores generic `OPENAI_` variables. Configure a dedicated key with its own spending limit. The server counts requests. The gateway handles billing.
+
+The client does not follow redirects, use proxy environment variables, retry failed requests or switch providers. Configure an endpoint that can accept the chosen context and image budget.
 
 ## Storage and workload
 

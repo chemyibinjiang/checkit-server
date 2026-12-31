@@ -1,6 +1,6 @@
 # Provenance
 
-This standalone service uses selected material from [CheckIt](https://github.com/chemyibinjiang/checkit), distributed under the [MIT + NO CLAUDE License](LICENSE). Paths below are relative to the upstream skills/checkit directory. The Git blob IDs identify the exact text used here after normalizing line endings.
+This standalone service uses selected material from the CheckIt skill by Paper Data Review Contributors, distributed under the [MIT + NO CLAUDE License](LICENSE). Paths below are relative to the upstream skills/checkit directory. The Git blob IDs identify the exact text used here after normalizing line endings.
 
 | Upstream file | Git blob | Local destination |
 | --- | --- | --- |

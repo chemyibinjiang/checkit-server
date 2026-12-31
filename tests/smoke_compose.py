@@ -171,9 +171,9 @@ def run(tmp):
     # needs the project's default bridge for the host's loopback port mapping.
     config = {
         "CHECKIT_ORIGIN": client.origin,
-        "OPENAI_MODEL": "mock",
-        "OPENAI_API_KEY": token,
-        "OPENAI_BASE_URL": "http://stub:9999/v1",
+        "CHECKIT_MODEL": "mock",
+        "CHECKIT_API_KEY": token,
+        "CHECKIT_BASE_URL": "http://stub:9999/v1",
         "CHECKIT_ALLOW_HTTP": "true",
         "CHECKIT_TIMEOUT": "15",
     }
@@ -220,7 +220,7 @@ def run(tmp):
     }
 
     def start(style):
-        config["OPENAI_API_STYLE"] = style
+        config["CHECKIT_API_STYLE"] = style
         # JSON is a YAML subset and safely quotes Windows bind paths.
         override.write_text(json.dumps(stack, ensure_ascii=False), encoding="utf-8")
         compose("up", "-d", "--no-build", "--pull", "never")

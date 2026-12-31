@@ -18,7 +18,10 @@ def flag(name: str, default: str = "false") -> bool:
 
 
 def number(name: str, default: int, lo: int, hi: int) -> int:
-    n = int(os.getenv(name, str(default)))
+    try:
+        n = int(os.getenv(name, str(default)))
+    except ValueError:
+        raise ValueError(f"{name} must be an integer") from None
     if not lo <= n <= hi:
         raise ValueError(f"{name} must be between {lo} and {hi}")
     return n
@@ -53,6 +56,7 @@ class Settings:
             p.model,
             p.api_style,
             p.store,
+            bool(p.api_key),
             self.vision,
             self.retention_hours,
             self.max_chars,
@@ -67,24 +71,41 @@ class Settings:
 
     @classmethod
     def load(cls):
-        key_file = os.getenv("OPENAI_API_KEY_FILE", "").strip()
-        key = os.getenv("OPENAI_API_KEY", "").strip()
-        if key and key_file:
-            raise ValueError("Set only one API key source")
+        key_file = os.getenv("CHECKIT_API_KEY_FILE", "").strip()
+        key = os.getenv("CHECKIT_API_KEY", "").strip()
+        auth = os.getenv("CHECKIT_AUTH", "bearer")
+        if auth not in {"bearer", "none"}:
+            raise ValueError("CHECKIT_AUTH must be bearer or none")
+        if auth == "none" and (key or key_file):
+            raise ValueError("Remove both key sources for CHECKIT_AUTH=none")
+        if auth == "bearer" and bool(key) == bool(key_file):
+            raise ValueError(
+                "Configure exactly one of CHECKIT_API_KEY and CHECKIT_API_KEY_FILE"
+            )
         if key_file:
-            key = Path(key_file).read_text(encoding="utf-8-sig").strip()
+            try:
+                key = Path(key_file).read_text(encoding="utf-8-sig").strip()
+            except (OSError, ValueError):
+                raise ValueError("Cannot read CHECKIT_API_KEY_FILE") from None
             if not key:
                 raise ValueError("API key file is empty")
-        root = os.getenv("OPENAI_BASE_URL", "").strip()
-        model = os.getenv("OPENAI_MODEL", "").strip()
+        root = os.getenv("CHECKIT_BASE_URL", "").strip()
+        model = os.getenv("CHECKIT_MODEL", "").strip()
+        site = os.getenv("CHECKIT_SITE", "CheckIt")[:80]
+        if key and any(
+            v == key or (len(key) >= 8 and key in v) for v in (root, model, site)
+        ):
+            raise ValueError(
+                "Do not include the API key in a URL, model ID or site name"
+            )
         if (
             not root
             or not model
-            or model == "replace-with-model-id"
+            or model in {"your-model-id", "replace-with-model-id"}
             or urlsplit(root).hostname == "gateway.example.org"
         ):
-            raise ValueError("Set OPENAI_BASE_URL and OPENAI_MODEL explicitly")
-        mode = os.getenv("OPENAI_API_STYLE", "responses")
+            raise ValueError("Set CHECKIT_BASE_URL and CHECKIT_MODEL explicitly")
+        mode = os.getenv("CHECKIT_API_STYLE", "responses")
         store = os.getenv("CHECKIT_STORE", "false")
         if store not in {"false", "omit"}:
             raise ValueError("CHECKIT_STORE must be false or omit")
@@ -118,7 +139,7 @@ class Settings:
             client,
             data_dir(),
             origin,
-            os.getenv("CHECKIT_SITE", "CheckIt")[:80],
+            site,
             language,
             flag("CHECKIT_VISION"),
             number("CHECKIT_RETENTION_HOURS", 24, 1, 168),

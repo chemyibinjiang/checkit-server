@@ -1,6 +1,6 @@
 # CheckIt Server
 
-[中文部署指南](README_CN.md) · [Operations](OPERATIONS.md) · [CheckIt skill](https://github.com/chemyibinjiang/checkit)
+[中文部署指南](README_CN.md) · [Operations](OPERATIONS.md) · [Configuration template](.env.example)
 
 Run a bilingual research data review workspace on a single institutional host. Members can upload a manuscript and supporting data, verify the model destination, and download a Markdown checklist linking proposed revisions to evidence. Follow-up questions can reopen the original files.
 
@@ -20,18 +20,21 @@ The test submits a synthetic CSV through Responses, switches to Chat Completions
 ## Connect your model
 
 1. Copy `.env.example` to `.env`. Restrict file access to the operator.
-2. Enter your approved gateway, model ID and key. Leave the key empty only for an intentionally unauthenticated endpoint or use a [mounted secret](OPERATIONS.md#secret-file).
+2. Enter your own approved gateway, model ID and dedicated key or [mounted secret](OPERATIONS.md#secret-file). The following domain and model are examples. CheckIt rejects placeholders and incomplete configurations.
 
 ```dotenv
-OPENAI_BASE_URL=https://gateway.example.org/v1
-OPENAI_MODEL=your-model-id
-OPENAI_API_STYLE=responses
-OPENAI_API_KEY=
+CHECKIT_BASE_URL=https://gateway.example.org/v1
+CHECKIT_MODEL=your-model-id
+CHECKIT_API_STYLE=responses
+CHECKIT_AUTH=bearer
+CHECKIT_API_KEY=
 CHECKIT_ORIGIN=http://127.0.0.1:8080
 CHECKIT_VISION=false
 ```
 
-| Gateway interface | OPENAI_API_STYLE | Path CheckIt appends |
+The server ignores generic `OPENAI_*` settings, including credentials used by other tools. For an intentionally unauthenticated gateway only, set `CHECKIT_AUTH=none` and leave both key fields empty.
+
+| Gateway interface | CHECKIT_API_STYLE | Path CheckIt appends |
 | --- | --- | --- |
 | [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) | `responses` | `/responses` |
 | [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) | `chat_completions` | `/chat/completions` |
@@ -74,6 +77,6 @@ The sample gives group A a mean of **8.4 per reading** or **6.0 per electrode**.
 
 Each submission accepts up to 20 uploads totaling 20 MiB. Default text budget is 60,000 characters. Check the coverage warnings and verify findings against originals. Export legacy Office and Origin projects first.
 
-This edition combines selected CheckIt guidance and local checks with one model request per turn. It runs independently of other CheckIt sites. See the [agent skill](https://github.com/chemyibinjiang/checkit) for the wider tool collection.
+This edition combines selected CheckIt guidance and local checks with one model request per turn. It runs independently of other CheckIt sites.
 
 [MIT + NO CLAUDE license](LICENSE) · [Provenance](THIRD_PARTY.md)
