@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>CheckIt</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11"/><path d="M25 21a9 9 0 1 1-6-12m-4 8 4 4L29 10"/></svg>
+      CheckIt
+    </div>
+    <span id="site"></span>
+    <button id="language" class="muted"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>English</span></button>
+    <button id="logout" class="muted" data-t="logout" hidden></button>
+  </header>
+  <div id="errorBox" hidden>
+    <span id="error" role="alert"></span>
+    <button id="dismiss" data-t="dismiss"></button>
+  </div>
+  <main>
+    <p id="loading" role="status">CheckIt …</p>
+    <noscript>请启用 JavaScript。 Enable JavaScript to use CheckIt.</noscript>
+    <section id="gate" hidden>
+      <div class="cover">
+        <div class="kicker">CHECKIT &nbsp; / &nbsp; RESEARCH</div>
+        <h1 data-t="title"></h1>
+        <p data-t="intro"></p>
+        <svg class="drawing" viewBox="0 0 420 228" fill="none" aria-hidden="true">
+          <defs>
+            <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse">
+              <path d="M18 0H0v18" stroke="#448a76" stroke-width=".8"/>
+            </pattern>
+          </defs>
+          <rect x="0" y="0" width="420" height="228" fill="url(#grid)"/>
+          <path d="M36 178h360M36 36v142" stroke="#82b59d"/>
+          <path d="M36 158c74 0 101-93 164-93 49 0 70 85 124 85 22 0 43-10 72-41" stroke="#8bd5ba" stroke-width="2.5" stroke-dasharray="5 5"/>
+          <path d="M36 147c82 0 105-40 157-40 62 0 76 39 116-60 11-28 45-26 87-26" stroke="#d3faa0" stroke-width="3"/>
+          <g stroke="#d3faa0" fill="#174938" stroke-width="2.5">
+            <circle cx="91" cy="141" r="5"/><circle cx="193" cy="107" r="5"/><circle cx="309" cy="47" r="5"/>
+          </g>
+          <circle cx="309" cy="47" r="17" stroke="#d3faa0"/>
+          <path d="M309 65v113" stroke="#d3faa0" stroke-dasharray="3 5"/>
+          <g stroke="#82b59d"><path d="M36 178v8m54-8v8m54-8v8m54-8v8m54-8v8m54-8v8m54-8v8"/></g>
+        </svg>
+      </div>
+      <form id="loginForm" method="post" autocomplete="off">
+        <h2 data-t="welcome"></h2>
+        <p data-t="access"></p>
+        <label for="code" data-t="code"></label>
+        <input type="password" id="code" required autocomplete="off" spellcheck="false">
+        <button id="login" class="primary" type="submit" data-t="login"></button>
+      </form>
+    </section>
+    <div id="workspace" hidden>
+      <aside>
+        <button id="newChat" class="primary">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+          <span data-t="newChat"></span>
+        </button>
+        <details id="recents" open>
+          <summary data-t="recent"></summary>
+          <nav id="history"></nav>
+        </details>
+      </aside>
+      <section class="review">
+        <div class="heading">
+          <h1 id="heading" tabindex="-1"></h1>
+          <button id="deleteChat" class="danger" data-t="deleteChat" hidden></button>
+        </div>
+        <p id="summary"></p>
+        <div id="thread" aria-live="polite"></div>
+        <form id="reviewForm" method="post" autocomplete="off">
+          <fieldset id="composer">
+            <div id="upload">
+              <div class="row">
+                <strong data-t="materials"></strong>
+                <button type="button" id="example" class="link">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-6 10q-1 2 1 2h14q2 0 1-2L14 9V3M8 14h8"/></svg>
+                  <span data-t="example"></span>
+                </button>
+              </div>
+              <button id="drop" type="button" aria-describedby="limits">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v4q0 2 2 2h12q2 0 2-2v-4M12 15V3M7 8l5-5 5 5"/></svg>
+                <span data-t="drop"></span>
+                <small id="limits"></small>
+              </button>
+              <input type="file" id="files" multiple hidden>
+              <ul id="fileList"></ul>
+            </div>
+            <label for="question" id="questionLabel"></label>
+            <textarea id="question" rows="3" maxlength="2000" required spellcheck="false"></textarea>
+            <label id="recheckLine" class="check" hidden>
+              <input type="checkbox" id="recheck"><span data-t="recheck"></span>
+            </label>
+            <div class="details">
+              <dl>
+                <dt data-t="to"></dt><dd id="destination"></dd>
+                <dt data-t="sending"></dt><dd id="sending"></dd>
+                <dt data-t="retention"></dt><dd id="retention"></dd>
+              </dl>
+              <small data-t="notice"></small>
+              <div class="actions">
+                <label class="check"><input id="consent" type="checkbox" required><span data-t="consent"></span></label>
+                <button id="submit" class="primary" type="submit" disabled>
+                  <span></span>
+                </button>
+              </div>
+            </div>
+          </fieldset>
+        </form>
+        <p class="note" data-t="human"></p>
+      </section>
+    </div>
+  </main>
+  <dialog id="removeDialog" aria-labelledby="deleteTitle">
+    <h2 id="deleteTitle" data-t="deleteTitle"></h2>
+    <p data-t="deleteWarning"></p>
+    <div class="row">
+      <button id="cancelDelete" data-t="cancel" autofocus></button>
+      <button id="confirmDelete" data-t="confirmDelete"></button>
+    </div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,25 @@
+[project]
+name = "checkit-server"
+version = "0.1.0"
+description = "A self-hosted manuscript and research data review service"
+requires-python = ">=3.11,<3.14"
+license = { file = "LICENSE" }
+dependencies = [
+  "fastapi>=0.125,<1",
+  "httpx>=0.28.1,<0.29",
+  "uvicorn>=0.38,<1",
+  "python-multipart>=0.0.22,<1",
+  "defusedxml>=0.7.1,<1",
+  "pypdf>=6.21.4,<7",
+  "pillow>=12.1,<13",
+  "filelock>=3.20,<4",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.4,<10"]
+
+[tool.uv]
+package = false
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

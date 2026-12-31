@@ -1,0 +1,1 @@
+"""CheckIt, self-hosted edition."""

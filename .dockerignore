@@ -1,0 +1,14 @@
+**
+!requirements.txt
+!LICENSE
+!THIRD_PARTY.md
+!checkit_server/
+!checkit_server/*.py
+!checkit_server/skill/
+!checkit_server/skill/*.py
+!checkit_server/skill/SKILL.md
+!checkit_server/static/
+!checkit_server/static/*.html
+!checkit_server/static/*.css
+!checkit_server/static/*.js
+!checkit_server/static/*.svg
